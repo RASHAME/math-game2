@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <title>لعبة الرياضيات - Pyodide</title>
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.28.1/full/pyodide.js"></script>
+  <style>
+    body { font-family: Tahoma, sans-serif; text-align: center; background: #eef2f3; }
+    #game-container {
+      margin-top: 50px;
+      background: white;
+      display: inline-block;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 0 15px rgba(0,0,0,0.2);
+      transition: background-color 0.3s ease;
+    }
+    h1 { color: #333; }
+    input { padding: 8px; font-size: 18px; width: 100px; text-align: center; }
+    button {
+      padding: 8px 20px;
+      font-size: 18px;
+      margin-top: 10px;
+      cursor: pointer;
+      border: none;
+      background: #4CAF50;
+      color: white;
+      border-radius: 5px;
+      transition: background 0.3s ease;
+    }
+    button:hover { background: #45a049; }
+    #status { font-weight: bold; margin-top: 10px; }
+    #timer { font-size: 20px; margin-top: 15px; }
+    #score { margin-top: 10px; }
+    .correct { background-color: #c8f7c5; }
+    .wrong { background-color: #f7c5c5; }
+  </style>
+</head>
+<body>
+  <h1>🎯 تحدي الرياضيات السريع</h1>
+  <div id="game-container">
+    <p id="status">جارٍ التحميل...</p>
+    <p id="question"></p>
+    <input type="number" id="answer" placeholder="أدخل الإجابة">
+    <br>
+    <button id="submit">إرسال</button>
+    <p id="score"></p>
+    <p id="timer"></p>
+  </div>
+
+  <!-- أصوات -->
+  <audio id="sound-correct" src="correct.mp3"></audio>
+  <audio id="sound-wrong" src="wrong.mp3"></audio>
+
+  <script>
+    async function main(){
+      const pyodide = await loadPyodide({ indexURL: "https://cdn.jsdelivr.net/pyodide/v0.28.1/full/" });
+      const resp = await fetch('game.py');
+      const code = await resp.text();
+      await pyodide.runPythonAsync(code);
+
+      const new_problem = pyodide.globals.get('new_problem');
+      const check_answer = pyodide.globals.get('check_answer');
+      const get_state = pyodide.globals.get('get_state');
+      const tick = pyodide.globals.get('tick');
+
+      new_problem();
+
+      function updateUI(){
+        const state = get_state();
+        document.getElementById('status').innerText = state.status;
+        document.getElementById('question').innerText = state.problem;
+        document.getElementById('score').innerText = `النتيجة: ${state.score}`;
+        document.getElementById('timer').innerText = `الوقت المتبقي: ${state.time_left} ثانية`;
+
+        const gameContainer = document.getElementById('game-container');
+        gameContainer.classList.remove('correct', 'wrong');
+        if(state.last_result === 'correct'){
+          gameContainer.classList.add('correct');
+          document.getElementById('sound-correct').play();
+        } else if(state.last_result === 'wrong'){
+          gameContainer.classList.add('wrong');
+          document.getElementById('sound-wrong').play();
+        }
+      }
+
+      document.getElementById('submit').addEventListener('click', () => {
+        const ans = parseInt(document.getElementById('answer').value);
+        check_answer(ans);
+        document.getElementById('answer').value = '';
+        new_problem();
+        updateUI();
+      });
+
+      setInterval(() => {
+        tick(1);
+        updateUI();
+      }, 1000);
+
+      updateUI();
+    }
+    main();
+  </script>
+</body>
+</html>
